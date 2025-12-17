@@ -1,0 +1,54 @@
+name: Deploy Supabase Functions
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install Supabase CLI
+        run: npm install -g supabase
+
+      - name: Link CLI to Supabase project
+        run: supabase link --project-ref $PROJECT_REF
+
+      - name: Set Supabase secrets (if provided)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+        run: |
+          set -eu
+          args=()
+          if [ -n "$SUPABASE_SERVICE_ROLE_KEY" ]; then args+=("SUPABASE_SERVICE_ROLE_KEY=$SUPABASE_SERVICE_ROLE_KEY"); fi
+          if [ -n "$STRIPE_SECRET_KEY" ]; then args+=("STRIPE_SECRET_KEY=$STRIPE_SECRET_KEY"); fi
+          if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then args+=("STRIPE_WEBHOOK_SECRET=$STRIPE_WEBHOOK_SECRET"); fi
+          if [ ${#args[@]} -gt 0 ]; then
+            supabase secrets set "${args[@]}" --project-ref $PROJECT_REF
+          else
+            echo "No secrets provided to set"
+          fi
+
+      - name: Deploy checkout function
+        run: supabase functions deploy checkout --project-ref $PROJECT_REF
+
+      - name: Deploy webhook function
+        run: supabase functions deploy webhook --project-ref $PROJECT_REF
+
+      - name: Show function URLs
+        run: |
+          echo "Checkout URL: https://$PROJECT_REF.functions.supabase.co/checkout"
+          echo "Webhook URL: https://$PROJECT_REF.functions.supabase.co/webhook"

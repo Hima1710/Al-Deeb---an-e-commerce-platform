@@ -1,0 +1,13 @@
+{
+  "project_id": "eapbopwcdhmvssduvaxb",
+  "functions": [
+    {
+      "slug": "checkout",
+      "importMapPath": ""
+    },
+    {
+      "slug": "webhook",
+      "importMapPath": ""
+    }
+  ]
+}
