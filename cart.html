@@ -80,8 +80,18 @@
                         <td><span id="cart-total">0.00</span></td>
                     </tr>
                 </table>
-                <button class="normal">Checkout</button>
+                <button class="normal" id="checkout-btn">Checkout</button>
             </div>
+        </section>
+
+        <section id="checkout-section" class="section-p1" style="display: none;">
+            <h2>Checkout</h2>
+            <form id="checkout-form">
+                <input type="text" id="customer-name" placeholder="Name" required>
+                <input type="email" id="customer-email" placeholder="Email" required>
+                <textarea id="customer-address" placeholder="Address" required></textarea>
+                <button type="submit" class="normal">Complete Purchase</button>
+            </form>
         </section>
 
         <footer class="section-p1">

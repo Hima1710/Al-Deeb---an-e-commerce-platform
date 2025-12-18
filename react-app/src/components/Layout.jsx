@@ -1,27 +1,38 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 
 export function Header() {
   const { getCartCount } = useCart();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const toggleMobileMenu = () => {
+    setIsMobileMenuOpen(!isMobileMenuOpen);
+  };
 
   return (
     <header id="header">
       <Link to="/" className="logo-text">الديب</Link>
-      <nav id="navbar">
+      <nav id="navbar" className={isMobileMenuOpen ? 'active' : ''}>
+        <i id="close" className="fas fa-times" onClick={toggleMobileMenu}></i>
         <ul>
-          <li><Link to="/">Home</Link></li>
-          <li><Link to="/women">Women</Link></li>
-          <li><Link to="/men">Men</Link></li>
-          <li><Link to="/contact">Contact</Link></li>
-          <li>
-            <Link to="/cart" className="cart-link">
-              <i className="fa fa-shopping-cart"></i>
-              {getCartCount() > 0 && <span className="cart-count">{getCartCount()}</span>}
-            </Link>
-          </li>
+          <li><Link to="/" onClick={() => setIsMobileMenuOpen(false)}>Home</Link></li>
+          <li><Link to="/women" onClick={() => setIsMobileMenuOpen(false)}>Women</Link></li>
+          <li><Link to="/men" onClick={() => setIsMobileMenuOpen(false)}>Men</Link></li>
+          <li><Link to="/contact" onClick={() => setIsMobileMenuOpen(false)}>Contact</Link></li>
         </ul>
       </nav>
+      <Link to="/cart" className="cart-link desktop-cart">
+        <i className="fa fa-shopping-cart"></i>
+        {getCartCount() > 0 && <span className="cart-count">{getCartCount()}</span>}
+      </Link>
+      <div id="mobile">
+        <Link to="/cart" className="cart-link">
+          <i className="fa fa-shopping-cart"></i>
+          {getCartCount() > 0 && <span className="cart-count">{getCartCount()}</span>}
+        </Link>
+        <i id="bar" className="fas fa-bars" onClick={toggleMobileMenu}></i>
+      </div>
     </header>
   );
 }

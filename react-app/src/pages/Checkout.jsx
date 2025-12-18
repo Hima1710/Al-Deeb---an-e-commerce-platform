@@ -26,7 +26,7 @@ export default function Checkout() {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const paymentMethod = formData.paymentMethod;
 
@@ -39,52 +39,64 @@ export default function Checkout() {
     };
 
     if (paymentMethod === 'credit-card') {
-      (async () => {
-        try {
-          const base = import.meta.env.VITE_API_BASE || '';
-          if (!base) {
-            alert('Backend not configured (VITE_API_BASE).');
-            return;
-          }
-
-          // Try both /api/checkout (Express) and /checkout (Edge Function)
-          const endpoints = [
-            `${base.replace(/\/$/, '')}/api/checkout`,
-            `${base.replace(/\/$/, '')}/checkout`,
-          ];
-          let resp = null;
-          for (const url of endpoints) {
-            try {
-              resp = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ items, customer })
-              });
-              if (resp.ok) break;
-            } catch (err) {
-              // continue to next
-            }
-          }
-
-          if (!resp) throw new Error('Failed to reach backend checkout endpoint');
-          const data = await resp.json();
-          if (data?.url) {
-            // redirect to Stripe Checkout
-            window.location.href = data.url;
-          } else {
-            throw new Error(data?.error || 'No checkout url returned');
-          }
-        } catch (err) {
-          console.error('Checkout failed', err);
-          alert('فشل في إنشاء جلسة الدفع: ' + (err.message || err));
+      try {
+        const base = import.meta.env.VITE_API_BASE || '';
+        if (!base) {
+          alert('Backend not configured (VITE_API_BASE).');
+          return;
         }
-      })();
+
+        // Try both /api/checkout (Express) and /checkout (Edge Function)
+        const endpoints = [
+          `${base.replace(/\/$/, '')}/api/checkout`,
+          `${base.replace(/\/$/, '')}/checkout`,
+        ];
+        let resp = null;
+        for (const url of endpoints) {
+          try {
+            resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ items, customer })
+            });
+            if (resp.ok) break;
+          } catch (err) {
+            // continue to next
+          }
+        }
+
+        if (!resp) throw new Error('Failed to reach backend checkout endpoint');
+        const data = await resp.json();
+        if (data?.url) {
+          // redirect to Stripe Checkout
+          window.location.href = data.url;
+        } else {
+          throw new Error(data?.error || 'No checkout url returned');
+        }
+      } catch (err) {
+        console.error('Checkout failed', err);
+        alert('فشل في إنشاء جلسة الدفع: ' + (err.message || err));
+      }
     } else {
-      // Cash on delivery: simulate order placement locally
-      setOrderPlaced(true);
-      setTimeout(() => {
-        navigate('/');
-      }, 3000);
+      // Cash on delivery: save order to database
+      try {
+        const base = import.meta.env.VITE_API_BASE || 'http://localhost:4000';
+        const resp = await fetch(`${base.replace(/\/$/, '')}/api/checkout`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, customer, paymentMethod })
+        });
+        if (resp.ok) {
+          setOrderPlaced(true);
+          setTimeout(() => {
+            navigate('/');
+          }, 3000);
+        } else {
+          alert('فشل في حفظ الطلب');
+        }
+      } catch (err) {
+        alert('خطأ: ' + err.message);
+      }
     }
   };
 

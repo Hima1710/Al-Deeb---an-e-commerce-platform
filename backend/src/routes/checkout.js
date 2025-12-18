@@ -5,10 +5,10 @@ const Stripe = require('stripe');
 const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
 
 // POST /api/checkout
-// Body: { items: [{ productId, qty }], customer: { name, email, address } }
+// Body: { items: [{ productId, qty }], customer: { name, email, address }, paymentMethod: 'credit-card' | 'cash' }
 router.post('/', async (req, res) => {
   try {
-    const { items, customer } = req.body;
+    const { items, customer, paymentMethod } = req.body;
     if (!items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Cart items required' });
     }
@@ -18,26 +18,14 @@ router.post('/', async (req, res) => {
     const { data: products, error: prodErr } = await supabase.from('products').select('*').in('id', ids);
     if (prodErr) return res.status(500).json({ error: prodErr.message });
 
-    // Build line_items for Stripe and compute total
-    const line_items = items.map(it => {
-      const p = products.find(x => String(x.id) === String(it.productId));
-      const unit_amount = Math.round((p.price || 0) * 100); // assume price in currency units
-      return {
-        price_data: {
-          currency: 'egp' ,
-          product_data: { name: p.title, images: p.images ? [p.images] : [] },
-          unit_amount,
-        },
-        quantity: it.qty || 1,
-      };
-    });
-
-    // Create order in Supabase with status 'pending'
+    // Create order in Supabase
     const orderRecord = {
       customer_name: customer?.name || null,
       customer_email: customer?.email || null,
       customer_address: customer?.address || null,
-      status: 'pending',
+      customer_phone: customer?.phone || null,
+      payment_method: paymentMethod || 'credit-card',
+      status: paymentMethod === 'cash' ? 'confirmed' : 'pending',
       created_at: new Date().toISOString(),
     };
     const { data: orderData, error: orderErr } = await supabase.from('orders').insert(orderRecord).select().limit(1).single();
@@ -59,17 +47,36 @@ router.post('/', async (req, res) => {
     const { error: itemsErr } = await supabase.from('order_items').insert(itemsToInsert);
     if (itemsErr) console.warn('order_items insert warning', itemsErr.message);
 
-    // Create Stripe Checkout Session
-    const session = await stripe.checkout.sessions.create({
-      payment_method_types: ['card'],
-      mode: 'payment',
-      line_items,
-      success_url: `${req.protocol}://${req.get('host')}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${req.protocol}://${req.get('host')}/?checkout=cancelled`,
-      metadata: { orderId: String(orderId) },
-    });
+    if (paymentMethod === 'cash') {
+      // For cash on delivery, just confirm the order
+      res.json({ success: true, orderId });
+    } else {
+      // Build line_items for Stripe
+      const line_items = items.map(it => {
+        const p = products.find(x => String(x.id) === String(it.productId));
+        const unit_amount = Math.round((p.price || 0) * 100); // assume price in currency units
+        return {
+          price_data: {
+            currency: 'egp',
+            product_data: { name: p.title, images: p.images ? [p.images] : [] },
+            unit_amount,
+          },
+          quantity: it.qty || 1,
+        };
+      });
 
-    res.json({ url: session.url });
+      // Create Stripe Checkout Session
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        mode: 'payment',
+        line_items,
+        success_url: `http://localhost:5173/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `http://localhost:5173/?checkout=cancelled`,
+        metadata: { orderId: String(orderId) },
+      });
+
+      res.json({ url: session.url });
+    }
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });

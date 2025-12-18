@@ -5,6 +5,7 @@ const productsRouter = require('./routes/products');
 const checkoutRouter = require('./routes/checkout');
 const webhookRouter = require('./routes/webhook');
 const seedRouter = require('./routes/seed');
+const ordersRouter = require('./routes/orders');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -22,6 +23,7 @@ app.get('/', (req, res) => res.send('Shop backend running'));
 app.use('/api/products', productsRouter);
 app.use('/api/checkout', checkoutRouter);
 app.use('/api/webhook', webhookRouter);
+app.use('/api/orders', ordersRouter);
 app.use('/api/seed', seedRouter);
 
 app.listen(PORT, () => {

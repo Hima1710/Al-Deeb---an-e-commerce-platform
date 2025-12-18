@@ -18,6 +18,7 @@ create table if not exists orders (
   customer_name text,
   customer_email text,
   customer_address text,
+  customer_phone text,
   status text,
   stripe_session_id text,
   created_at timestamptz default now()

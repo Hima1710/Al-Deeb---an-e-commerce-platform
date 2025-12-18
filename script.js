@@ -88,24 +88,6 @@ function addToCartFromElement(el, qty=1){
 // Event delegation for add-to-cart buttons and icons
 document.addEventListener('click', function(e){
     const target = e.target;
-    // anchor with class add-to-cart
-    if(target.closest && target.closest('a.add-to-cart')){
-        e.preventDefault();
-        addToCartFromElement(target);
-        return;
-    }
-    // icon with class cart inside anchor
-    if(target.classList && target.classList.contains('cart')){
-        e.preventDefault();
-        addToCartFromElement(target);
-        return;
-    }
-    // button 'Add to cart' on single product page
-    if(target.tagName === 'BUTTON' && /add to cart/i.test(target.textContent)){
-        addToCartFromElement(target);
-        return;
-    }
-});
 
 // Render cart page if present
 function renderCartPage(){
@@ -183,3 +165,36 @@ function checkCssLoaded(){
     }
 }
 window.addEventListener('load', checkCssLoaded);
+
+// Checkout functionality
+document.getElementById('checkout-btn').addEventListener('click', function() {
+    document.getElementById('checkout-section').style.display = 'block';
+});
+
+document.getElementById('checkout-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const name = document.getElementById('customer-name').value;
+    const email = document.getElementById('customer-email').value;
+    const address = document.getElementById('customer-address').value;
+
+    const cart = JSON.parse(localStorage.getItem('cart')) || [];
+    const items = cart.map(item => ({ productId: item.id, qty: item.quantity }));
+
+    try {
+        const response = await fetch('http://localhost:4000/api/checkout', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ items, customer: { name, email, address } })
+        });
+        const data = await response.json();
+        if (data.url) {
+            window.location.href = data.url;
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+});
